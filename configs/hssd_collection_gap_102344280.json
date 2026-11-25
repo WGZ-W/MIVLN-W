@@ -1,0 +1,59 @@
+{
+  "scene_id": "102344280",
+  "descriptions": {
+    "target_000": "the low upholstered chaise at the foot of the dark wooden bed",
+    "target_010": "the dark vanity with two white rectangular sinks",
+    "target_018": "the light wood bed with a broad upholstered headboard",
+    "target_019": "the grey and yellow patterned rug under the gold metal bed",
+    "target_020": "the bed with a gold metal frame",
+    "target_022": "the three-compartment laundry sorter beside the laundry machines",
+    "target_028": "the kitchen counter with a black cooktop",
+    "target_029": "the rectangular white bathtub next to the patterned shower wall",
+    "target_043": "the small dark bath mat beside the rectangular white bathtub",
+    "target_047": "the oval freestanding bathtub",
+    "target_051": "the wooden kitchen island with drawers",
+    "target_052": "the dark bar counter with high stools",
+    "target_054": "the dark sofa",
+    "target_056": "the wooden bench with a slatted back next to the coat rack",
+    "target_060": "the freestanding coat rack next to the wooden bench",
+    "target_062": "the light-colored bathroom vanity beside the white toilet",
+    "target_076": "the low coffee table with a white vase in front of the dark sofa",
+    "target_112": "the rectangular dining table with fruit on top",
+    "target_114": "the bed with the dark carved wooden headboard",
+    "target_118": "the low wooden cabinet below the television"
+  },
+  "groups": {
+    "strong": [
+      ["020", "019", "床与铺在床下的地毯形成直接空间组合"],
+      ["019", "020", "铺在金属床下的地毯与该床形成直接空间组合"],
+      ["029", "043", "浴缸与紧邻浴缸的防滑脚垫共同服务洗浴"],
+      ["043", "029", "浴缸旁脚垫与同一洗浴位置的浴缸直接配套"],
+      ["047", "010", "同一卫生间内的浴缸和双盆盥洗台具有洗浴清洁功能联系"],
+      ["010", "047", "同一卫生间内的双盆盥洗台和浴缸具有洗浴清洁功能联系"]
+    ],
+    "weak": [
+      ["028", "076", "厨房操作区和开放休息区共享一侧室内通行空间，灶台与茶几无直接配套关系"],
+      ["028", "054", "厨房与已标注为弱相关的岛台和沙发共享开放区域，灶台与沙发功能不同"],
+      ["054", "052", "开放休息区与餐饮区相邻，沙发和吧台用途不同"],
+      ["112", "076", "餐桌和开放休息区的茶几共享相邻的通行空间，各服务各自区域"],
+      ["112", "118", "餐桌与休息区的电视柜共享邻近通行空间，功能不同"],
+      ["051", "118", "岛台和电视柜位于相邻的厨房及休息区域，各自服务不同用途"],
+      ["052", "054", "吧台与相邻开放休息区的深色沙发功能不同"],
+      ["076", "051", "休息区茶几与相邻厨房岛台共享部分环境，两者用途不同"],
+      ["118", "112", "电视柜和相邻餐饮区的餐桌缺少直接配套关系"]
+    ],
+    "independent": [
+      ["020", "112", "卧室的床和餐厅的餐桌分属不同功能区域"],
+      ["019", "118", "卧室床下地毯和休息区电视柜分属不同功能区域"],
+      ["029", "076", "独立卫生间浴缸与休息区茶几功能无关"],
+      ["043", "051", "卫生间浴垫和厨房岛台分属不同功能区域"],
+      ["010", "018", "卫生间双盆台与另一卧室的床功能无关"],
+      ["047", "076", "独立卫生间浴缸与休息区茶几功能无关"],
+      ["018", "052", "卧室床和餐饮区吧台功能无关"],
+      ["114", "062", "卧室木床与另一卫生间的盥洗台分属不同区域"],
+      ["056", "047", "门厅长凳和独立卫生间浴缸分属不同区域"],
+      ["060", "112", "门厅衣帽架和餐桌分属不同功能区域"],
+      ["022", "118", "洗衣房的分拣架与休息区电视柜功能无关"]
+    ]
+  }
+}

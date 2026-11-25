@@ -1,0 +1,41 @@
+{
+  "scene_id": "102344280",
+  "descriptions": {
+    "target_000": "the low upholstered chaise at the foot of the dark wooden bed",
+    "target_010": "the dark vanity with two white rectangular sinks",
+    "target_018": "the light wood bed with a broad upholstered headboard",
+    "target_019": "the grey and yellow patterned rug under the gold metal bed",
+    "target_020": "the bed with a gold metal frame",
+    "target_022": "the three-compartment laundry sorter beside the laundry machines",
+    "target_028": "the kitchen counter with a black cooktop",
+    "target_029": "the rectangular white bathtub next to the patterned shower wall",
+    "target_043": "the small dark bath mat beside the rectangular white bathtub",
+    "target_047": "the oval freestanding bathtub",
+    "target_051": "the wooden kitchen island with drawers",
+    "target_052": "the dark bar counter with high stools",
+    "target_054": "the dark sofa",
+    "target_056": "the wooden bench with a slatted back next to the coat rack",
+    "target_060": "the freestanding coat rack next to the wooden bench",
+    "target_062": "the light-colored bathroom vanity beside the white toilet",
+    "target_076": "the low coffee table with a white vase in front of the dark sofa",
+    "target_112": "the rectangular dining table with fruit on top",
+    "target_114": "the bed with the dark carved wooden headboard",
+    "target_118": "the low wooden cabinet below the television"
+  },
+  "groups": {
+    "strong": [],
+    "weak": [],
+    "independent": [
+      [
+        "118",
+        "029",
+        "休息区电视柜与独立卫生间的浴缸功能无关"
+      ],
+      [
+        "112",
+        "060",
+        "餐桌和门厅衣帽架分属不同区域且功能无关"
+      ]
+    ]
+  }
+}

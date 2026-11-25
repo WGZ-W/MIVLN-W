@@ -1,0 +1,42 @@
+{
+  "scene": "data/versioned_data/hssd-hab/scenes/102344049.scene_instance.json",
+  "scene_id": "102344049",
+  "scene_sha256": "367d685b29a196e396718b08d08524957324b38cc063212bb5035f245245b57d",
+  "scene_dataset_config": "data/versioned_data/hssd-hab/hssd-hab.scene_dataset_config.json",
+  "scene_dataset_config_sha256": "186cbbd5fe8b53ddd1cc0dfb3c9084e75db8ec6cd05ba178a5b43890f36b25e2",
+  "navmesh": "outputs/hssd_smoke_102344049_001/scene.navmesh",
+  "navmesh_sha256": "a40733606c1c70f8d5dafc40d3d497aac6bc8349a7ea16cce8aea64cd6e520a6",
+  "agent_height": 1.5,
+  "agent_radius": 0.1,
+  "start_position": [
+    -1.9372445344924927,
+    0.1593484729528427,
+    -7.582993984222412
+  ],
+  "start_rotation_xyzw": [
+    0,
+    0,
+    0,
+    1
+  ],
+  "initial_goal": "inventory_anchor",
+  "goal_positions": {
+    "inventory_anchor": [
+      -1.9372445344924927,
+      0.1593484729528427,
+      -7.582993984222412
+    ]
+  },
+  "initial_instruction": "Inventory anchor for geometry only.",
+  "success_radius_m": 0.3,
+  "max_steps": 500,
+  "sensor_height": 1.5,
+  "forward_step_m": 0.25,
+  "turn_angle_degrees": 15,
+  "resolution": [
+    256,
+    256
+  ],
+  "semantic_sensor": true,
+  "seed": 42
+}
