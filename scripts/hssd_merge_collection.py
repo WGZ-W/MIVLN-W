@@ -10,7 +10,7 @@ from scripts import strong_relatedness_navigation as strong
 from scripts.benchmark_audit import snapshot
 from scripts.benchmark_manifest import read_json, sha256, within
 from scripts.benchmark_splits import read_jsonl
-from scripts.hssd_gap_collection import load
+from scripts.hssd_gap_collection import UNREVIEWED_PILOT, load
 from scripts.hssd_visual_dataset import disjoint_output
 from scripts.public_inputs import write_json, write_lines
 
@@ -30,7 +30,8 @@ def merge(args):
     episodes = read_jsonl(args.input_dir / "private/episodes.jsonl")
     # Original cases retain priority when a later review offers the same task.
     seen = {signature(case) for case in cases}
-    counts = Counter((case["scene_group"], case["task_type"], case["relatedness_level"]) for case in cases)
+    counts = Counter((case["scene_group"], case["timing"], case["task_type"], case["relatedness_level"])
+                     for case in cases)
     sources = dict(read_json(args.input_dir / "manifest.json")["source_files"])
     parent = args.input_dir.resolve() / "manifest.json"
     sources[str(parent)] = sha256(parent)
@@ -63,7 +64,7 @@ def merge(args):
             if key in seen:
                 rejected.append({"case_id": name, "audit": str(audit_path), "reason": "duplicate_physical_case"})
                 continue
-            bucket = scene, case["task_type"], case["relatedness_level"]
+            bucket = scene, case["timing"], case["task_type"], case["relatedness_level"]
             if counts[bucket] >= collection.QUOTAS[case["task_type"]][case["relatedness_level"]]:
                 rejected.append({"case_id": name, "audit": str(audit_path), "reason": "accepted_reserve_beyond_quota"})
                 continue
@@ -99,18 +100,29 @@ def merge(args):
         report = read_json(audit_path)
         run_dir, prepared = Path(report["source_run"]), Path(report["prepared_dir"])
         plan = load(prepared)
+        if plan.get("review_source") == UNREVIEWED_PILOT:
+            raise ValueError(f"Unreviewed pilot runs belong in their own index: {audit_path}")
         if (report["kind"] != "hssd_gap_collection_audit_v1"
                 or snapshot({"run": run_dir, "prepared": prepared}) != report["source_files"]):
             raise ValueError(f"Collection run no longer matches its audited bytes: {run_dir}")
+        if "timing" in plan:
+            # Preserve the reference evidence in the merged index so later
+            # read-only verification can detect changes to the timing source.
+            for prefix in plan["prefixes"].values():
+                reference = prefix["trigger_reference"]
+                sources[reference["path"]] = reference["sha256"]
         levels = {row["case_id"]: row["level"] for row in plan["slots"]}
+        provenance = ("operator_supplied_reviewed_bank" if plan.get("review_source") == "operator_supplied_reviewed_bank"
+                      else "delegated_instance_and_language_review")
         add_rows(report["rows"], report["accepted_cases"], run_dir, report["source_files"]["run"],
-                 levels, "delegated_instance_and_language_review", audit_path)
+                 levels, provenance, audit_path)
         rejected.extend({**failure, "audit": str(audit_path), "reason": "prepare_failed"}
                         for failure in report["prepare_failures"])
         protected += [run_dir, prepared, audit_path.parent]
     bases, coverage = collection.inventory(cases, episodes)
-    gap = sum(cell["shortfall"] for types in coverage["quota_by_scene"].values()
-              for levels in types.values() for cell in levels.values())
+    gaps = {scene: sum(cell["shortfall"] for levels in types.values() for cell in levels.values())
+            for scene, types in coverage["quota_by_scene"].items()}
+    gap = sum(gaps.values())
     output = disjoint_output(args.output_dir, protected)
     output.mkdir(parents=True)
     write_lines(output / "base_tasks.jsonl", bases)
@@ -118,7 +130,8 @@ def merge(args):
     write_lines(output / "private/episodes.jsonl", episodes)
     write_json(output / "coverage.json", coverage)
     write_json(output / "collection_status.json",
-               {"scene_quota_met": gap == 0, "shortfall": gap, "batches": accepted_batches, "excluded": rejected})
+               {"scene_quota_met": gap == 0, "shortfall": gap, "shortfall_by_scene": gaps,
+                "batches": accepted_batches, "excluded": rejected})
     names = ("base_tasks.jsonl", "private/cases.jsonl", "private/episodes.jsonl", "coverage.json", "collection_status.json")
     write_json(output / "manifest.json", {"kind": collection.KIND, "visibility": "evaluator_only",
                "source_files": sources, "output_files": {name: sha256(output / name) for name in names},

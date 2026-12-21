@@ -25,6 +25,24 @@ class CollectionTests(unittest.TestCase):
         self.assertEqual(result["quota_by_scene"]["scene_1@hash"]["subgoal"]["weak"],
                          {"count": 1, "target": 15, "shortfall": 14})
         self.assertEqual(bases[0]["split"], "unassigned")
+        self.assertNotIn("timing_variants", result)
+
+    def test_early_and_late_count_separately_from_middle(self):
+        cases, episodes = self.fixture()
+        for timing in ("early", "late"):
+            variant = {**cases[0], "case_id": timing, "timing": timing,
+                       "config": {**cases[0]["config"], "timing": timing}}
+            cases.append(variant)
+            episodes.extend({**row, "case_id": timing, "episode_id": f"{timing}/{row['condition']}"}
+                            for row in episodes[:2])
+        bases, result = inventory(cases, episodes)
+        self.assertEqual(len(bases), 1)
+        self.assertEqual(result["cases"], 4)
+        scene = cases[0]["scene_group"]
+        expected = {"count": 1, "target": 15, "shortfall": 14}
+        self.assertEqual(result["quota_by_scene"][scene]["replacement"]["weak"], expected)
+        for timing in ("early", "late"):
+            self.assertEqual(result["timing_variants"][timing][scene]["replacement"]["weak"], expected)
 
     def test_missing_and_invalid_negative_controls_rejected(self):
         cases, episodes = self.fixture()

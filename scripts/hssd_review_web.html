@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HSSD 关联性审核</title>
+<style>
+  :root { color-scheme: light; --ink:#182c29; --dim:#506760; --line:#d9e4dd; --paper:#fff; --canvas:#f2f6f3; --accent:#146657; --soft:#e3f2eb; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--canvas); color:var(--ink); font:15px/1.5 system-ui,"Noto Sans CJK SC",sans-serif; }
+  header { background:#123d35; color:#fff; padding:20px max(24px,calc((100vw - 1420px)/2)); display:flex; justify-content:space-between; align-items:baseline; gap:16px; }
+  h1 { font-size:clamp(22px,3vw,31px); margin:0; letter-spacing:.02em; }
+  h2 { font-size:18px; margin:0 0 12px; }
+  h3 { font-size:15px; margin:0 0 8px; }
+  #progress { color:#d1ebe0; }
+  .workspace { max-width:1460px; margin:auto; padding:22px; display:grid; grid-template-columns:240px minmax(0,1fr); gap:20px; }
+  aside,.card { border:1px solid var(--line); border-radius:14px; background:var(--paper); }
+  aside { padding:15px; align-self:start; position:sticky; top:16px; }
+  main { min-width:0; }
+  .card { padding:16px; margin-bottom:14px; }
+  label { display:block; margin-bottom:10px; font-weight:600; }
+  select,input,textarea,button { font:inherit; }
+  select,input,textarea { display:block; width:100%; padding:8px 10px; border:1px solid #a6bbb0; border-radius:8px; background:white; color:var(--ink); margin-top:4px; }
+  textarea { min-height:72px; resize:vertical; }
+  button { cursor:pointer; border:1px solid var(--line); border-radius:8px; background:white; color:var(--ink); padding:8px 12px; }
+  button:hover, button[aria-current="true"] { background:var(--soft); border-color:#87b5a8; }
+  button:disabled { opacity:.48; cursor:default; }
+  button.primary { background:var(--accent); color:white; border-color:var(--accent); }
+  button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible { outline:3px solid #35a891; outline-offset:2px; }
+  #pairs { display:grid; gap:6px; max-height:58vh; overflow:auto; }
+  #pairs button { text-align:left; overflow-wrap:anywhere; }
+  #pairs small { display:block; color:var(--dim); }
+  .heading { display:flex; justify-content:space-between; gap:12px; align-items:start; }
+  .heading h2 { overflow-wrap:anywhere; margin-bottom:3px; }
+  .tag { background:var(--soft); border-radius:99px; padding:3px 10px; color:#164e43; white-space:nowrap; }
+  .muted { color:var(--dim); }
+  .review-grid { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(245px,1fr); align-items:start; gap:14px; }
+  .review-grid > div, figure { min-width:0; }
+  figure { margin:0; }
+  figure a { display:block; background:#162824; border-radius:9px; overflow:hidden; text-align:center; }
+  figure img { width:100%; max-height:410px; object-fit:contain; display:block; }
+  figure figcaption { color:var(--dim); font-size:13px; margin-top:6px; }
+  .panorama img,.layout-map img { max-height:none; }
+  .layout-map a { position:relative; }
+  .layout-map svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .trajectory-controls { margin-top:10px; }
+  .trajectory-controls select { max-width:260px; }
+  .closeups { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  .closeups img { max-height:230px; }
+  .pills { display:flex; flex-wrap:wrap; gap:6px; }
+  .pills label { border:1px solid var(--line); padding:5px 8px; border-radius:7px; display:flex; align-items:center; gap:5px; margin:0; }
+  .pills input { margin:0; width:auto; }
+  fieldset { border:0; padding:0; margin:0 0 12px; }
+  legend { font-weight:600; margin-bottom:5px; }
+  .reason { white-space:pre-wrap; overflow-wrap:anywhere; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; }
+  #message { min-height:1.5em; margin-bottom:0; }
+  .error { color:#9b2527; }
+  [hidden] { display:none !important; }
+  @media(max-width:960px) { .review-grid { grid-template-columns:1fr; } }
+  @media(max-width:660px) { header { padding:16px; } .workspace { grid-template-columns:1fr; padding:12px; } aside { position:static; } #pairs { max-height:180px; } }
+</style>
+</head>
+<body>
+<header><h1>HSSD 关联性审核</h1><div id="progress" aria-live="polite"></div></header>
+<div class="workspace">
+  <aside>
+    <label>场景<select id="scene"></select></label>
+    <label>审核状态<select id="filter">
+      <option value="all">全部</option><option value="pending">未审核</option>
+      <option value="deferred">待复核</option><option value="done">已审核</option>
+    </select></label>
+    <p id="quota" class="muted" hidden></p>
+    <nav id="pairs" aria-label="资产对"></nav>
+  </aside>
+  <main>
+    <section class="card" id="empty" aria-live="polite">正在读取审核数据…</section>
+    <article id="detail" hidden>
+      <div class="card heading">
+        <div><h2 id="pair"></h2><div id="caseIds" class="muted"></div></div><span class="tag" id="state"></span>
+      </div>
+      <div class="review-grid">
+        <div>
+          <section class="card"><h3>RGB 全景</h3><div id="panorama" class="panorama"></div></section>
+          <section class="card"><h3>全景俯视定位</h3><div id="layout" class="layout-map"></div>
+            <div class="trajectory-controls" id="trajectoryControls" hidden>
+              <label>Oracle 轨迹<select id="trajectory"></select></label>
+              <label id="phaseControl" hidden>显示阶段<select id="orbitPhase">
+                <option value="all">完整轨迹</option><option value="before">介入前</option>
+                <option value="after">介入后前往 B</option><option value="resume">完成 B 后返回 A</option>
+              </select></label>
+              <div id="trajectoryInfo" class="muted" aria-live="polite"></div>
+            </div>
+            <div id="closeups" class="closeups"></div>
+          </section>
+        </div>
+        <div>
+          <section class="card"><h3>模型建议 <span class="tag" id="proposal"></span></h3><div class="reason" id="reason"></div></section>
+          <form class="card" id="form">
+            <h3>人工审核</h3>
+            <fieldset><legend>关联性</legend><div class="pills" id="labels"></div></fieldset>
+            <label>备注<textarea id="note" maxlength="4000"></textarea></label>
+            <div class="actions"><button class="primary" type="submit">保存</button>
+              <button id="saveNext" type="button">保存并下一条</button>
+              <button id="prev" type="button">上一条</button><button id="next" type="button">下一条</button></div>
+            <p id="message" role="status"></p>
+          </form>
+        </div>
+      </div>
+    </article>
+  </main>
+</div>
+<script>
+  const element = id => document.getElementById(id);
+  const names = {"":"未审核", strong:"强相关", weak:"弱相关", independent:"独立", needs_review:"待复核"};
+  const keys = ["reviewed_label", "review_note"];
+  const stateOf = row => row.reviewed_label === "needs_review" ? "deferred" : row.reviewed_label ? "done" : "pending";
+  let scenes = [], rows = [], active = null, currentScene = "", saving = false, sceneRequest = 0, trackRequest = 0, selectedTrack = null;
+
+  for (const [value, text] of Object.entries(names)) {
+    const label = document.createElement("label");
+    const radio = Object.assign(document.createElement("input"), {type:"radio", name:"label", value});
+    label.append(radio, text);
+    element("labels").append(label);
+  }
+
+  async function request(path, options) {
+    const result = await fetch(path, options);
+    const data = await result.json();
+    if (!result.ok) throw new Error(data.error || "请求失败");
+    return data;
+  }
+  function showMessage(text, error = false) {
+    element("message").textContent = text;
+    element("message").classList.toggle("error", error);
+  }
+  function showEmpty(text) {
+    element("detail").hidden = true;
+    element("empty").hidden = false;
+    element("empty").textContent = text;
+  }
+  function visibleRows() {
+    const filter = element("filter").value;
+    return rows.filter(row => filter === "all" || stateOf(row) === filter);
+  }
+  function original() { return Object.fromEntries(keys.map(key => [key, active[key]])); }
+  function formValues() {
+    return {reviewed_label: document.querySelector("input[name=label]:checked")?.value ?? "",
+            review_note:element("note").value};
+  }
+  function canLeave() {
+    return !saving && (!active || keys.every(key => active[key] === formValues()[key])
+                       || confirm("当前审核有未保存的修改，离开这一条？"));
+  }
+  function updateProgress() {
+    const reviewed = scenes.reduce((total, scene) => total + scene.reviewed, 0);
+    const count = scenes.reduce((total, scene) => total + scene.total, 0);
+    element("progress").textContent = `已审核 ${reviewed} / ${count} 对 · ${scenes.length} 个场景`;
+  }
+  function renderList() {
+    const quota = element("quota");
+    const targets = {strong:4, weak:4, independent:2};
+    const counts = {strong:0, weak:0, independent:0};
+    for (const row of rows) {
+      if (Object.hasOwn(counts, row.reviewed_label)) {
+        counts[row.reviewed_label] += (row.case_ids || "").split(/\s+/).filter(Boolean).length;
+      }
+    }
+    quota.hidden = rows.length === 0;
+    quota.textContent = Object.keys(targets).map(label => `${names[label]} ${counts[label]}/${targets[label]}`).join(" · ");
+    element("pairs").replaceChildren();
+    const visible = visibleRows();
+    for (const row of visible) {
+      const button = document.createElement("button");
+      const sub = document.createElement("small");
+      sub.textContent = names[row.reviewed_label] ?? row.reviewed_label;
+      button.textContent = `${row.target_a} → ${row.target_b}`;
+      button.append(sub);
+      button.setAttribute("aria-current", String(row === active));
+      button.onclick = () => { if (row !== active && canLeave()) openPair(row); };
+      element("pairs").append(button);
+    }
+    const ix = visible.indexOf(active);
+    element("prev").disabled = ix <= 0;
+    element("next").disabled = ix < 0 || ix + 1 >= visible.length;
+  }
+  function image(path, caption) {
+    const figure = document.createElement("figure");
+    if (path) {
+      const link = Object.assign(document.createElement("a"), {href:path, target:"_blank", rel:"noopener"});
+      link.append(Object.assign(document.createElement("img"), {src:path, alt:caption}));
+      figure.append(link);
+    }
+    const description = document.createElement("figcaption");
+    description.textContent = path ? caption : `${caption} · 暂无图片`;
+    figure.append(description);
+    return figure;
+  }
+  function svgNode(name, attributes) {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", name);
+    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+    return node;
+  }
+  function paintTrack() {
+    const anchor = element("layout").querySelector("a");
+    anchor?.querySelector("svg")?.remove();
+    if (!anchor || !selectedTrack) return;
+    const track = selectedTrack;
+    const phase = element("orbitPhase").value;
+    const overlay = svgNode("svg", {viewBox:`0 0 ${track.width} ${track.height}`, "aria-hidden":"true"});
+    const phases = [["before","#087db9",4,null], ["after","#cb5e09",3,"8 3"], ["resume","#7639ab",2,"2 4"]];
+    for (const [key,color,width,dash] of phases) {
+      if (phase !== "all" && key !== phase) continue;
+      const path = track[key].map(([a,b]) => `M ${a.join(" ")} L ${b.join(" ")}`).join(" ");
+      const attrs = {d:path, fill:"none", stroke:color, "stroke-width":width, "stroke-linecap":"round"};
+      if (dash) attrs["stroke-dasharray"] = dash;
+      overlay.append(svgNode("path", {...attrs, stroke:"#fff", "stroke-width":width+2, opacity:.8}));
+      overlay.append(svgNode("path", attrs));
+    }
+    for (const [role, [x,y]] of Object.entries(track.markers)) {
+      if (role.startsWith("goal_")) {
+        overlay.append(svgNode("rect", {x:x-6, y:y-6, width:12, height:12, fill:"none",
+                    stroke:role === "goal_a" ? "#005bbb" : "#ab3100", "stroke-width":2}));
+        continue;
+      }
+      const styles = {start:["#146657",5], intervention:["#a8292d",6],
+                      subgoal_complete:["#cb5e09",5], stop:["#172b26",4]};
+      const [color,radius] = styles[role];
+      overlay.append(svgNode("circle", {cx:x, cy:y, r:radius, fill:color, stroke:"#fff", "stroke-width":2}));
+    }
+    anchor.append(overlay);
+  }
+  async function showTrack() {
+    const sequence = ++trackRequest;
+    selectedTrack = null;
+    element("phaseControl").hidden = true;
+    element("orbitPhase").value = "all";
+    paintTrack();
+    const info = element("trajectoryInfo");
+    const url = element("trajectory").value;
+    info.textContent = url ? "正在读取轨迹…" : "";
+    if (!url) return;
+    try {
+      const track = await request(url);
+      if (sequence !== trackRequest) return;
+      selectedTrack = track;
+      element("phaseControl").hidden = false;
+      element("orbitPhase").querySelector('[value="resume"]').disabled = track.completion_step === null;
+      paintTrack();
+      const marker = track.markers.intervention ? `红点为第 ${track.delivered_step} 步介入位置。` : "介入位置在当前楼层图范围外。";
+      const resumed = track.completion_step === null ? "" : `橙点为第 ${track.completion_step} 步完成 B，紫线为返回 A。`;
+      const omitted = track.omitted_segments ? `有 ${track.omitted_segments} 段移动超出当前楼层图范围。` : "";
+      info.textContent = `绿点为起点，蓝线为介入前，橙虚线为前往 B。${marker}${resumed}空心方框为 A/B 停靠点，黑点为实际 STOP，距 ${track.terminal_role} 停靠点 ${track.terminal_distance_m.toFixed(2)} 米。${omitted}指令：${track.utterance}`;
+    } catch (error) {
+      if (sequence === trackRequest) info.textContent = error.message;
+    }
+  }
+  function openPair(row) {
+    ++trackRequest;
+    selectedTrack = null;
+    active = row;
+    if (!row) {
+      showEmpty("当前筛选条件下没有可审核的资产对。");
+      renderList();
+      return;
+    }
+    element("empty").hidden = true;
+    element("detail").hidden = false;
+    element("pair").textContent = `${row.target_a} → ${row.target_b}`;
+    element("caseIds").textContent = row.case_ids || row.pair_id;
+    element("state").textContent = names[row.reviewed_label] ?? row.reviewed_label;
+    element("proposal").textContent = names[row.label_proposal] && row.label_proposal ? names[row.label_proposal] : "无可用建议";
+    element("reason").textContent = row.model_reason || row.prediction_status || "";
+    const visibility = [row.panorama_a_visible === "True" ? "A" : "", row.panorama_b_visible === "True" ? "B" : ""].filter(Boolean);
+    const panoCaption = row.images.panorama
+      ? (visibility.length ? `全景检测到 ${visibility.join("、")} · 点击查看原图` : "全景中未定位到 A/B · 请结合俯视图")
+      : row.panorama_error || "全景";
+    element("panorama").replaceChildren(image(row.images.panorama, panoCaption));
+    const tracks = row.oracle_tracks || [];
+    const trackSelect = element("trajectory");
+    trackSelect.replaceChildren(new Option("隐藏轨迹", ""));
+    for (const track of tracks) {
+      trackSelect.add(new Option(track.task_type === "replacement" ? "目标替换" : "子目标插入与恢复", track.url));
+    }
+    element("trajectoryControls").hidden = tracks.length === 0;
+    element("phaseControl").hidden = true;
+    element("trajectoryInfo").textContent = "";
+    element("layout").replaceChildren(image(row.images.layout, "标有 A/B 的同层俯视图"));
+    element("closeups").replaceChildren(image(row.images.a, `A 近景 · ${row.target_a}`),
+                                        image(row.images.b, `B 近景 · ${row.target_b}`));
+    for (const input of document.querySelectorAll("input[name=label]")) input.checked = input.value === row.reviewed_label;
+    element("note").value = row.review_note;
+    showMessage("");
+    renderList();
+  }
+  async function loadScene(scene) {
+    const sequence = ++sceneRequest;
+    active = null;
+    rows = [];
+    renderList();
+    showEmpty("正在读取场景…");
+    try {
+      const incoming = await request(`/api/scenes/${scene}`);
+      if (sequence !== sceneRequest) return;
+      currentScene = scene;
+      rows = incoming;
+      openPair(visibleRows()[0] || null);
+    } catch (error) {
+      if (sequence === sceneRequest) showEmpty(error.message);
+    }
+  }
+  async function save(advance) {
+    if (!active || saving) return;
+    const row = active;
+    const before = visibleRows();
+    const successor = before[before.indexOf(row) + 1];
+    saving = true;
+    try {
+      const saved = await request(`/api/scenes/${currentScene}/save`, {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({pair_id:row.pair_id, previous:original(), edits:formValues()})
+      });
+      Object.assign(row, saved);
+      scenes.find(scene => scene.id === currentScene).reviewed = rows.filter(item => stateOf(item) === "done").length;
+      updateProgress();
+      const visible = visibleRows();
+      openPair((advance && successor && visible.includes(successor) ? successor :
+               visible.includes(row) ? row : visible[0]) || null);
+      if (active) showMessage(advance && !successor ? "已保存，当前列表已到末尾。" : "已保存。");
+    } catch (error) {
+      showMessage(error.message, true);
+    } finally {
+      saving = false;
+    }
+  }
+  let previousFilter = "all";
+  element("scene").onchange = event => {
+    if (canLeave()) loadScene(event.target.value);
+    else event.target.value = currentScene;
+  };
+  element("filter").onchange = event => {
+    if (canLeave()) {
+      previousFilter = event.target.value;
+      openPair(visibleRows().includes(active) ? active : visibleRows()[0] || null);
+    } else event.target.value = previousFilter;
+  };
+  for (const [id, direction] of [["prev",-1], ["next",1]]) {
+    element(id).onclick = () => {
+      const visible = visibleRows();
+      const row = visible[visible.indexOf(active) + direction];
+      if (row && canLeave()) openPair(row);
+    };
+  }
+  element("form").onsubmit = event => { event.preventDefault(); save(false); };
+  element("saveNext").onclick = () => save(true);
+  element("trajectory").onchange = showTrack;
+  element("orbitPhase").onchange = paintTrack;
+  window.addEventListener("beforeunload", event => {
+    if (active && keys.some(key => active[key] !== formValues()[key])) event.preventDefault();
+  });
+  request("/api/scenes").then(data => {
+    scenes = data.scenes;
+    updateProgress();
+    if (!scenes.length) {
+      const details = Object.entries(data.collection || {}).map(([id, row]) => `${id} · ${row.collection_status || "未知"} · ${row.candidate_cases ?? row.selected_cases ?? 0} 条`);
+      showEmpty("该批次暂无审核表。请先生成通过采集审计的案例。" + (details.length ? " " + details.slice(0, 6).join("；") : ""));
+      return;
+    }
+    for (const scene of scenes) element("scene").add(new Option(`${scene.id} · ${scene.total} 对`, scene.id));
+    loadScene(scenes[0].id);
+  }).catch(error => showEmpty(error.message));
+</script>
+</body>
+</html>

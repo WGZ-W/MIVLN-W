@@ -16,6 +16,7 @@ from mivln.benchmark_navigation import validate_case
 from scripts import strong_relatedness_navigation as strong
 from scripts.benchmark_audit import snapshot
 from scripts.benchmark_manifest import PROJECT_ROOT, read_json, sha256, unique_records, within
+from scripts.benchmark_navigation import TIMINGS
 from scripts.export_visual_videos import verified_batch
 from scripts.hssd_visual_dataset import disjoint_output
 from scripts.intervention_relatedness import digest
@@ -69,7 +70,8 @@ def inventory(cases, episodes):
         if row["accepted"] is not True or row["task_success"] is not (condition == "oracle"):
             raise ValueError(f"Episode does not meet its planned outcome: {case_id}/{condition}")
         conditions[case_id].add(condition)
-    bases, counts = {}, defaultdict(Counter)
+    timings = {name for name, _ in TIMINGS}
+    bases, counts = {}, defaultdict(dict)
     for row in cases:
         case_id, base_id = row["case_id"], row["base_task_id"]
         if conditions[case_id] != {"oracle", "ignore"}:
@@ -77,24 +79,38 @@ def inventory(cases, episodes):
         family, level = row["task_type"], row["relatedness_level"]
         if family not in QUOTAS or level not in QUOTAS[family]:
             raise ValueError(f"Invalid task and relatedness combination: {case_id}")
+        timing = row.get("timing", "middle")
+        if timing not in timings or row["config"].get("timing", timing) != timing:
+            raise ValueError(f"Invalid case timing: {case_id}")
         base = {key: row[key] for key in ("base_task_id", "scene_id", "scene_sha256", "scene_group")}
         base.update({key: row["config"][key] for key in ("start_position", "start_rotation_xyzw", "initial_goal")})
         base.update(split="unassigned")
         if bases.setdefault(base_id, base) != base:
             raise ValueError(f"Base identity groups different initial geometry: {base_id}")
-        counts[row["scene_group"]][family, level] += 1
+        counts[row["scene_group"]].setdefault(timing, Counter())[family, level] += 1
     if not bases:
         raise ValueError("Empty collection")
-    by_scene = {scene: {family: {level: {"count": group[family, level], "target": target,
-                                         "shortfall": max(0, target - group[family, level])}
-                                for level, target in levels.items()}
+
+    def quota_by_scene(timing):
+        # Every scene retains a middle quota, even if its first batch was early.
+        groups = {scene: by_timing.get(timing, Counter()) for scene, by_timing in counts.items()
+                  if timing == "middle" or timing in by_timing}
+        return {scene: {family: {level: {"count": group[family, level], "target": target,
+                                        "shortfall": max(0, target - group[family, level])}
+                                 for level, target in levels.items()}
                         for family, levels in QUOTAS.items()}
-                for scene, group in counts.items()}
-    return list(bases.values()), {"scenes": len(counts), "base_tasks": len(bases), "cases": len(cases),
-               "audited_episodes": len(episodes),
-               "oracle_successes": sum(row["condition"] == "oracle" for row in episodes),
-               "ignore_expected_failures": sum(row["condition"] == "ignore" for row in episodes),
-               "quota_by_scene": by_scene, "split_status": "unassigned", "release_ready": False}
+                for scene, group in groups.items()}
+
+    coverage = {"scenes": len(counts), "base_tasks": len(bases), "cases": len(cases),
+                "audited_episodes": len(episodes),
+                "oracle_successes": sum(row["condition"] == "oracle" for row in episodes),
+                "ignore_expected_failures": sum(row["condition"] == "ignore" for row in episodes),
+                "quota_by_scene": quota_by_scene("middle"), "split_status": "unassigned", "release_ready": False}
+    variants = {timing: quota_by_scene(timing) for timing, _ in TIMINGS if timing != "middle"}
+    variants = {timing: summary for timing, summary in variants.items() if summary}
+    if variants:
+        coverage["timing_variants"] = variants
+    return list(bases.values()), coverage
 
 
 def members(folder, root_snapshot, root):

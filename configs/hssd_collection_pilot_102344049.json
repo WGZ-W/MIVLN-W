@@ -1,0 +1,34 @@
+{
+  "scene_id": "102344049",
+  "descriptions": {
+    "target_002": "the wall of white kitchen cabinets above the black counter",
+    "target_052": "the tall broad-leaf plant in a round brown pot beside the living room doors",
+    "target_056": "the bed with the thin metal headboard and footboard",
+    "target_057": "the low black round table with a tall vase of orange branches",
+    "target_075": "the long dark wooden dining table with a white flower arrangement",
+    "target_101": "the beige bed below the wall-mounted antlers",
+    "target_102": "the black hanging fireplace in the living room",
+    "target_107": "the small round white end table with a green pot at the end of the sofa",
+    "target_108": "the bed with a dark teal headboard against the wood-paneled wall",
+    "target_134": "the large white round coffee table with a brown vase between the sofas",
+    "target_135": "the black kitchen island with the sink"
+  },
+  "groups": {
+    "strong": [
+      ["135", "075", "近景中黑色岛台与长餐桌相邻，形成备餐与用餐的直接功能联系"],
+      ["075", "135", "长餐桌与其旁边有水槽的岛台共同服务备餐和用餐"],
+      ["002", "135", "同一厨房内的橱柜操作区与配套岛台具有直接备餐功能联系"]
+    ],
+    "weak": [
+      ["134", "052", "两个实例同属客厅区域，茶几与靠门的观叶植物用途不同"],
+      ["057", "052", "黑色矮桌与靠门观叶植物在同一客厅的不同局部位置，缺少直接配套关系"],
+      ["107", "102", "沙发边的小边桌与独立悬挂壁炉共享客厅环境，各自用途不同"]
+    ],
+    "independent": [
+      ["056", "134", "卧室的金属框架床与客厅的白色茶几分属不同功能区域"],
+      ["135", "101", "厨房备餐岛台与带鹿角装饰的卧室床功能独立"],
+      ["108", "075", "木墙卧室中深蓝绿色床头的床与餐桌分属不同房间"]
+    ]
+  },
+  "cancel_original_goals": ["target_075", "target_134", "target_056"]
+}
